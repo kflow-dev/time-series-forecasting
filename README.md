@@ -1,233 +1,208 @@
-# Artificial Data Generation
+# Parallel Time Series Forecasting
 
-Synthetic VIP customer data generation package with Bayesian analysis, imputation, visualization, and experiment tracking.
+This repository contains a runnable notebook-driven workflow for parallel and hierarchical time series forecasting on synthetic retail sales data.
 
-## What the package provides
+The main notebook is:
 
-This package focuses on reusable Python functionality for:
+- `notebooks/s01_demand_forecasting_pipeline.ipynb`
+- `notebooks/s05_advanced_forecasting_algorithms.ipynb`
 
-- generating synthetic VIP customer data
-- bootstrapping seed and checkpoint datasets
-- imputing missing values
-- comparing real vs. synthetic data with Bayesian fidelity analysis
-- producing comparison plots and correlation heatmaps
-- persisting metrics, tables, and plots to structured experiment outputs with MLflow
+It generates a large hierarchical sales dataset, detects outliers, builds dynamic forecasting features, benchmarks multiple forecasting models in parallel, and visualizes results across multiple forecast horizons.
 
-Primary business-facing columns used across the package:
+## What It Does
 
-- `avg_transaction`
-- `frequency`
-- `credit_score`
-- `vip_status`
+The notebook builds a synthetic historical retail sales dataset with:
 
-## Package modules
+- `geo_region`: `EMEA`, `AP`, `US`
+- `country`
+- `shop_number`
+- `product_group`
+- `sku_number`
+- `quantity`
+- `amount`
+- `discounted`
+- `discount_amount`
 
-### `src/generators.py`
-Synthetic data generators:
+The synthetic history is generated at hourly granularity and then aggregated to:
 
-- `RandomGenerator` — independent statistical baseline
-- `BayesianNetworkGenerator` — posterior-inspired multivariate generator conditioned on seed data
-- `GANGenerator` — neural-network GAN generator with a structured fallback when PyTorch is unavailable
+- hour
+- day
+- week
+- month
+- quarter
+- year
 
-Use:
+The workflow covers:
 
-```python
-from src.generators import get_generator
+- hierarchical time series generation with 10,000+ rows
+- parallel model training and evaluation
+- MLflow tracking for benchmark metrics and leaderboard artifacts
+- outlier detection at SKU and product-group level
+- dynamic feature extraction from lags, rolling windows, discount signals, pricing signals, and calendar seasonality
+- forecast evaluation on multiple horizons
+- visualization of raw series, cleaned series, outliers, and forecast-vs-actual results
 
-gen = get_generator("gan")
-df = gen.generate(1000, random_state=42)
-```
+## Implemented Models
 
-### `src/workflows.py`
-Reusable workflow functions:
+The runnable forecasting benchmark currently uses these models in parallel:
 
-- `create_vip_seed_data(...)`
-- `create_corrupted_vip_data(...)`
-- `impute_vip_data(...)`
-- `compare_numeric_columns(...)`
-- `run_generation_workflow(...)`
-- `analyze_and_log_experiment(...)`
+- `HistGradientBoostingRegressor`
+- `RandomForestRegressor`
+- `ExtraTreesRegressor`
 
-### `src/analysis.py`
-Analysis utilities:
+The runnable outlier detection workflow currently uses:
 
-- `calculate_kl_divergence(...)`
-- `recover_parameters(...)`
-- `bayesian_fidelity_report(...)`
+- `IsolationForest`
+- `LocalOutlierFactor`
+- robust z-score voting
 
-### `src/processing.py`
-Lower-level preprocessing helpers:
+The notebook also includes guarded example sections showing where these methods fit if their libraries are installed:
 
-- `introduce_nans(...)`
-- `bayesian_impute(...)`
+- `ARIMA`
+- `SARIMA`
+- `ARIMAX`
+- `STL` decomposition
+- `Prophet`
+- `LSTM`
+- `GluonTS`
+- `Kriging`
+- `Granger causality`
 
-### `src/viz.py`
-Plotting helpers:
+Those sections do not break the notebook when the optional libraries are missing.
 
-- `plot_comparison(...)`
-- `plot_correlation_heatmap(...)`
+## Forecast Horizons
 
-### `src/cli.py`
-Command-line entry points:
+The notebook benchmarks forecasting performance for:
 
-- `generate`
-- `bootstrap`
-- `impute`
-- `analyze`
-- `run-notebook`
-- `export-notebooks`
-- `test`
+- next `24` hours at hourly granularity
+- next `7` days at daily granularity
+- next `30` days at daily granularity
+
+The reported metrics are:
+
+- `MAE`
+- `MAPE`
+- training time
+- inference time
+
+Leaderboard selection is latency-first:
+
+- lowest `inference_seconds`
+- tie-breaker: lowest `MAE`
+- next tie-breaker: lowest `MAPE`
+- final tie-breaker: lowest training time
+
+## Project Structure
+
+Key files:
+
+- `notebooks/s01_demand_forecasting_pipeline.ipynb`: main end-to-end notebook
+- `notebooks/s05_advanced_forecasting_algorithms.ipynb`: split-out advanced algorithm gallery for guarded optional methods
+- `src/forecaster.py`: synthetic data generation, aggregation, outlier detection, feature engineering, and parallel model evaluation helpers
+- `src/forecasting_algorithms.py`: benchmark orchestration and optional algorithm integrations
+- `mlflow.db`: local MLflow tracking database used by the notebook benchmark logging
+
+## Requirements
+
+Base dependencies used by the runnable notebook:
+
+- `mlflow`
+- `numpy`
+- `pandas`
+- `matplotlib`
+- `scikit-learn`
+- `jupyterlab`
+
+Optional libraries for the guarded advanced examples:
+
+- `statsmodels`
+- `prophet`
+- `torch`
+- `gluonts`
+- `pykrige`
 
 ## Installation
 
-### Base package
+From the repository root:
 
 ```bash
 pip install -e .
-```
-
-### Notebook tooling
-
-```bash
 pip install -e ".[notebooks]"
 ```
 
-### Run the demand forecasting notebook
+If you want to enable the optional advanced-method examples, install the corresponding libraries separately in the same environment.
 
-From the repository root:
+## How To Run
+
+Start Jupyter Lab from the repository root:
 
 ```bash
 jupyter lab
 ```
 
-Then open `notebooks/s01_demand_forecasting_pipeline.ipynb` and run all cells.
+Then open:
 
-If you prefer to start directly in the notebooks folder:
+```text
+notebooks/s01_demand_forecasting_pipeline.ipynb
+```
+
+Run all cells in order.
+
+For the split advanced-method coverage, also open:
+
+```text
+notebooks/s05_advanced_forecasting_algorithms.ipynb
+```
+
+You can also launch the notebook directly:
 
 ```bash
 jupyter lab notebooks/s01_demand_forecasting_pipeline.ipynb
 ```
 
-The notebook uses only the current project dependencies and generates its own synthetic daily demand series, so no extra input files are required.
+## What You Will See
 
-### GAN support
+After running the notebook, you will get:
 
-```bash
-pip install -e ".[gan]"
-```
+- a generated hierarchical hourly sales dataset
+- rollups by day, week, month, quarter, and year
+- outlier visualizations for a SKU-level series
+- outlier visualizations for a product-group-level series
+- forecast benchmark tables for all three implemented forecasting models
+- an MLflow benchmark run with per-model metrics and leaderboard artifacts
+- a latency-first leaderboard selecting the winning model
+- forecast-vs-actual charts for the best model on each horizon
+- a table showing whether optional advanced-model libraries are available in the current environment
 
-## CLI examples
+## How To Check Results
 
-### Bootstrap seed and checkpoint data
+Use these outputs inside the notebook:
 
-```bash
-python -m src.cli bootstrap \
-  --samples 1000 \
-  --raw-output data/raw/vip_seed.csv \
-  --checkpoint-output data/checkpoints/vip_seed.csv \
-  --random-state 42
-```
+- the dataset summary table to confirm hierarchy size and time coverage
+- the aggregation summary table to confirm hourly, daily, weekly, monthly, quarterly, and yearly rollups
+- the outlier charts to verify flagged anomalies and cleaned quantities
+- the benchmark results table to compare `MAE`, `MAPE`, training time, and inference time
+- the leaderboard table to confirm the winner was selected by inference latency first and accuracy second
+- the forecast plots to compare actual vs predicted values for each horizon
+- the MLflow artifact URI printed by the notebook to inspect logged runs and exported leaderboard CSV files
+- the optional library status table to confirm which advanced methods can run in the current environment
 
-### Generate synthetic data
+## Notes
 
-```bash
-python -m src.cli generate \
-  --method specialized \
-  --samples 1000 \
-  --seed-data data/raw/vip_seed.csv \
-  --output data/synthetic/spec_out.csv
-```
+- The notebook is designed to remain runnable even when optional forecasting libraries are not installed.
+- Advanced methods such as `ARIMA`, `Prophet`, `LSTM`, `GluonTS`, and `Kriging` are shown as guarded integration points.
+- Tree-model training can take noticeably longer on the hourly horizon because of the larger feature matrix.
+- MLflow logging uses the local SQLite backend at `mlflow.db`.
 
-### Generate neural GAN data
+## Verification
 
-```bash
-python -m src.cli generate \
-  --method gan \
-  --samples 1000 \
-  --seed-data data/raw/vip_seed.csv \
-  --epochs 200 \
-  --output data/synthetic/gan_out.csv
-```
+The notebook JSON and the core helper module have been smoke-tested locally for:
 
-### Impute missing values
+- hierarchical synthetic data generation
+- outlier detection and cleaning
+- hourly and daily aggregation
+- multi-horizon forecasting benchmarks
 
-```bash
-python -m src.cli impute \
-  --input data/checkpoints/vip_seed.csv \
-  --output data/synthetic/imputed.csv
-```
+## License
 
-### Analyze and log experiments with MLflow
-
-```bash
-python -m src.cli analyze \
-  --real data/raw/vip_seed.csv \
-  --synth data/synthetic/gan_out.csv \
-  --column avg_transaction \
-  --plot-output data/synthetic/comparison.png \
-  --experiment-dir experiments/latest \
-  --experiment-name artificial-data-generation
-```
-
-This analysis command:
-
-- computes KL divergence
-- runs PyMC-based posterior recovery
-- writes plots and tables into a structured experiment folder
-- logs metrics and artifacts to MLflow
-
-## Check notebook visualizations
-
-After running `notebooks/s01_demand_forecasting_pipeline.ipynb`, review these outputs in the notebook itself:
-
-- `Demand Series With Outlier Detection`: verifies that flagged spikes are highlighted and that the cleaned demand curve is smoother than the raw series.
-- `results` table: compares the parallel forecasting models by `rmse`, `mae`, and `mape`; the top row is the selected model.
-- `Demand Forecast Using <model_name>`: shows the last 120 days of cleaned history together with the next 30 forecasted days.
-
-If the plots do not render, rerun the notebook from Jupyter with `Kernel -> Restart Kernel and Run All Cells` and confirm that `matplotlib` is installed in the active environment.
-
-## Experiment outputs
-
-Structured outputs are written under the selected experiment directory, for example:
-
-```text
-experiments/latest/
-├── plots/
-│   ├── avg_transaction_comparison.png
-│   ├── frequency_comparison.png
-│   ├── credit_score_comparison.png
-│   ├── real_correlation.png
-│   └── synthetic_correlation.png
-└── tables/
-    ├── comparison_metrics.csv
-    └── bayesian_fidelity.csv
-```
-
-MLflow is used to persist:
-
-- metrics
-- run parameters
-- comparison tables
-- generated plot artifacts
-
-## Current implementation notes
-
-- Bayesian generation is implemented as a posterior-inspired multivariate sampler conditioned on optional seed data.
-- Bayesian analysis uses PyMC for posterior recovery of selected columns.
-- GAN generation uses a lightweight neural network implemented with PyTorch when available.
-- If PyTorch is not installed, the GAN generator falls back to a structured simulator so the package remains usable.
-- MLflow is a required dependency for experiment tracking in the current package implementation.
-
-## Development
-
-Run tests:
-
-```bash
-pytest
-```
-
-Run CLI help:
-
-```bash
-python -m src.cli --help
-```
+No license file is currently defined in this repository.
